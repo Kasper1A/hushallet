@@ -28,15 +28,26 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "image": "./assets/expo.icon/Assets/splash.png",
+          "imageWidth": 350,
+          "resizeMode": "contain",
+          "backgroundColor": "#A66BE8"
         }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "703fff2a-fc19-4c76-ada9-7b87166af448"
+      }
     }
   }
 }
