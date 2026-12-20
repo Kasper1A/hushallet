@@ -22,6 +22,10 @@ export default function AppTabs() {
       <TabSlot />
 
       <TabList>
+        <TabTrigger name="statistics" href="/statistics">
+          Statistik
+        </TabTrigger>
+
         <TabTrigger name="chores" href="/chores">
           Sysslor
         </TabTrigger>

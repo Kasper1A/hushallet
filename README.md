@@ -48,16 +48,16 @@ också kommer att tas bort och få valet att arkivera sysslan istället.
 Dagsvyn (3)
 Alla sysslor ska listas i en dagsvy och ge en översikt kring vad som behöver göras.✅
 Utöver sysslans namn ska även vem/vilka som har gjort sysslan visas, hur många dagar
-sedan sysslan gjordes senast samt om den är försenad. \_
+sedan sysslan gjordes senast samt om den är försenad. \_✅
 När en användare väljer en syssla ska beskrivningen av sysslan visas och det ska även
-med ett enkelt tryck gå att markera sysslan som gjord. \*
+med ett enkelt tryck gå att markera sysslan som gjord. \*✅
 
 Statistik (6)
 En användare ska kunna se fördelningen av gjorda sysslor mellan användarna i sitt
-hushåll. _
+hushåll. *✅
 Varje statistikvy ska visa den totala fördelningen (inräknat vikterna för sysslorna) samt
-fördelning av varje enskild syssla. _
-Det ska finnas en statistikvy över ”nuvarande vecka”. \*
+fördelning av varje enskild syssla. *✅
+Det ska finnas en statistikvy över ”nuvarande vecka”. \*✅
 Det ska finnas en statistikvy över ”förra vecka”.
 Det ska finnas en statistikvy över ”förra månaden”.
 Om det inte finns statistik för en av vyerna ska den vyn inte visas.

@@ -40,6 +40,18 @@ export default function AppTabs() {
       indicatorColor={colors.backgroundElement}
       labelStyle={{ selected: { color: colors.text } }}
     >
+      <NativeTabs.Trigger name="statistics">
+        <NativeTabs.Trigger.Label>Statistik</NativeTabs.Trigger.Label>
+
+        <NativeTabs.Trigger.Icon
+          sf={{
+            default: "chart.pie",
+            selected: "chart.pie.fill",
+          }}
+          src={require("@/assets/images/tabIcons/home.png")}
+          renderingMode="template"
+        />
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="chores">
         <NativeTabs.Trigger.Label>Sysslor</NativeTabs.Trigger.Label>
 

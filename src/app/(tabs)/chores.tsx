@@ -10,9 +10,14 @@ import { db } from "@/lib/firebase";
 import {
   deleteChore as deleteRemoteChore,
   saveChore as saveRemoteChore,
-  toggleChore as toggleRemoteChore,
   type Chore,
 } from "@/lib/choreService";
+
+import {
+  completeChore,
+  getChoreStatus,
+  type Completion,
+} from "@/lib/choreHistory";
 
 import {
   Alert,
@@ -41,18 +46,39 @@ export default function ChoresScreen() {
 
   const householdId = household?.id;
 
+  const resultKey = (user?.uid ?? "") + ":" + (householdId ?? "");
+
   const [result, setResult] = useState<{
     key: string;
     chores: Chore[];
-  }>({ key: "", chores: [] });
-
-  const resultKey = (user?.uid ?? "") + ":" + (householdId ?? "");
+  }>({
+    key: "",
+    chores: [],
+  });
 
   const chores = result.key === resultKey ? result.chores : [];
 
+  const [historyResult, setHistoryResult] = useState<{
+    key: string;
+    events: Completion[];
+  }>({
+    key: "",
+    events: [],
+  });
+
+  const historyReady = historyResult.key === resultKey;
+
+  const history = historyReady ? historyResult.events : [];
+
+  const [historyError, setHistoryError] = useState("");
   const [loading, setLoading] = useState(true);
   const [dataError, setDataError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const [detailId, setDetailId] = useState<string | null>(null);
+
+  const detail = chores.find((chore) => chore.id === detailId);
+
   const [modalVisible, setModalVisible] = useState(false);
   const [editMode, setEditMode] = useState(false);
 
@@ -62,19 +88,20 @@ export default function ChoresScreen() {
   const [description, setDescription] = useState("");
   const [value, setValue] = useState(2);
 
-  const [period, setPeriod] = useState(0);
+  const [now, setNow] = useState(() => new Date());
 
-  const periods = [
-    "idag",
-    "förra veckan",
-    "förra månaden",
-    "föregående månad",
-    "förra året",
-  ];
+  // Uppdaterar datum automatiskt.
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60000);
 
+    return () => clearInterval(timer);
+  }, []);
+
+  // Hämtar hushållets sysslor.
   useEffect(() => {
     setModalVisible(false);
     setEditMode(false);
+    setDetailId(null);
     setDataError("");
     setResult({ key: "", chores: [] });
     setLoading(true);
@@ -95,10 +122,10 @@ export default function ChoresScreen() {
           key: resultKey,
           chores: snapshot.docs
             .map(
-              (d) =>
+              (item) =>
                 ({
-                  ...d.data(),
-                  id: d.id,
+                  ...item.data(),
+                  id: item.id,
                 }) as Chore,
             )
             .sort((a, b) => a.title.localeCompare(b.title, "sv")),
@@ -107,10 +134,10 @@ export default function ChoresScreen() {
         setDataError("");
         setLoading(false);
       },
-      (e) => {
+      (error) => {
         if (!active) return;
 
-        setDataError(e.message);
+        setDataError(error.message);
         setResult({ key: "", chores: [] });
         setLoading(false);
       },
@@ -122,6 +149,54 @@ export default function ChoresScreen() {
     };
   }, [user?.uid, householdId, resultKey]);
 
+  // Hämtar historik över utförda sysslor.
+  useEffect(() => {
+    setHistoryResult({ key: "", events: [] });
+    setHistoryError("");
+
+    if (!householdId || !user) return;
+
+    let active = true;
+
+    const stop = onSnapshot(
+      collection(db, "households", householdId, "choreCompletions"),
+      (snapshot) => {
+        if (!active) return;
+
+        setHistoryResult({
+          key: resultKey,
+          events: snapshot.docs.map(
+            (item) =>
+              ({
+                ...item.data({
+                  serverTimestamps: "estimate",
+                }),
+                id: item.id,
+              }) as Completion,
+          ),
+        });
+
+        setHistoryError("");
+      },
+      (error) => {
+        if (!active) return;
+
+        setHistoryResult({
+          key: "",
+          events: [],
+        });
+
+        setHistoryError(error.message);
+      },
+    );
+
+    return () => {
+      active = false;
+      stop();
+    };
+  }, [householdId, user?.uid, resultKey]);
+
+  // Öppnar formuläret för en ny syssla.
   function openCreateModal() {
     setEditingId(null);
     setTitle("");
@@ -130,6 +205,7 @@ export default function ChoresScreen() {
     setModalVisible(true);
   }
 
+  // Öppnar formuläret för att ändra en syssla.
   function openEditModal(chore: Chore) {
     setEditingId(chore.id);
     setTitle(chore.title);
@@ -138,6 +214,7 @@ export default function ChoresScreen() {
     setModalVisible(true);
   }
 
+  // Sparar sysslan i Firebase.
   async function saveChore() {
     if (!title.trim() || !householdId || busy) return;
 
@@ -151,27 +228,31 @@ export default function ChoresScreen() {
       );
 
       setModalVisible(false);
-    } catch (e) {
-      Alert.alert("Fel", String(e));
+    } catch (error) {
+      Alert.alert("Fel", String(error));
     } finally {
       setBusy(false);
     }
   }
 
-  async function toggleChore(chore: Chore) {
+  // Registrerar att användaren utfört sysslan.
+  async function markDone(chore: Chore) {
     if (!householdId || busy) return;
 
     try {
       setBusy(true);
 
-      await toggleRemoteChore(householdId, chore.id, !chore.completed);
-    } catch (e) {
-      Alert.alert("Fel", String(e));
+      await completeChore(householdId, chore.id);
+
+      setDetailId(null);
+    } catch (error) {
+      Alert.alert("Fel", String(error));
     } finally {
       setBusy(false);
     }
   }
 
+  // Raderar en syssla.
   function deleteChore(id: string) {
     if (!householdId || busy) return;
 
@@ -188,14 +269,15 @@ export default function ChoresScreen() {
         onPress: async () => {
           try {
             await deleteRemoteChore(targetHousehold, id);
-          } catch (e) {
-            Alert.alert("Fel", String(e));
+          } catch (error) {
+            Alert.alert("Fel", String(error));
           }
         },
       },
     ]);
   }
 
+  // Visas om användaren inte har ett hushåll.
   if (!authReady || !user || !householdId) {
     return (
       <SafeAreaView style={styles.screen}>
@@ -224,6 +306,8 @@ export default function ChoresScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={["top"]}>
+      {/* Header */}
+
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Hushållet</Text>
 
@@ -250,109 +334,178 @@ export default function ChoresScreen() {
             ))}
           </ScrollView>
         )}
-
-        <View style={styles.periodSelector}>
-          <TouchableOpacity
-            disabled={period === periods.length - 1}
-            onPress={() =>
-              setPeriod((previous) =>
-                Math.min(previous + 1, periods.length - 1),
-              )
-            }
-          >
-            <Text style={styles.arrow}>‹</Text>
-          </TouchableOpacity>
-
-          <Text style={styles.periodText}>{periods[period]}</Text>
-
-          <TouchableOpacity
-            disabled={period === 0}
-            onPress={() => setPeriod((previous) => Math.max(previous - 1, 0))}
-          >
-            <Text style={styles.arrow}>›</Text>
-          </TouchableOpacity>
-        </View>
       </View>
 
+      {/* Lista med sysslor */}
+
       <ScrollView style={styles.content} contentContainerStyle={styles.list}>
-        {period === 0 ? (
-          <>
-            {!!dataError && <Text style={styles.emptyText}>{dataError}</Text>}
+        {!!dataError && <Text style={styles.emptyText}>{dataError}</Text>}
 
-            {loading && <Text style={styles.emptyText}>Laddar sysslor...</Text>}
+        {!!historyError && <Text style={styles.emptyText}>{historyError}</Text>}
 
-            {!loading && !dataError && chores.length === 0 && (
-              <Text style={styles.emptyText}>Inga sysslor ännu.</Text>
-            )}
+        {loading && <Text style={styles.emptyText}>Laddar sysslor...</Text>}
 
-            {chores.map((chore) => (
-              <View key={chore.id} style={styles.choreCard}>
-                <TouchableOpacity
-                  style={styles.choreContent}
-                  onPress={() =>
-                    editMode ? openEditModal(chore) : toggleChore(chore)
-                  }
-                >
+        {!loading && !dataError && chores.length === 0 && (
+          <Text style={styles.emptyText}>Inga sysslor ännu.</Text>
+        )}
+
+        {chores.map((chore) => {
+          const status = getChoreStatus(chore, history, now);
+
+          return (
+            <View key={chore.id} style={styles.choreCard}>
+              <TouchableOpacity
+                style={styles.choreContent}
+                onPress={() =>
+                  editMode ? openEditModal(chore) : setDetailId(chore.id)
+                }
+              >
+                <View style={styles.choreInfo}>
                   <Text style={styles.choreTitle}>{chore.title}</Text>
 
                   {!editMode && (
-                    <View style={styles.performer}>
-                      <AvatarBadge
-                        avatarId={
-                          chore.completed ? chore.completedAvatarId : null
-                        }
-                      />
+                    <>
+                      {historyReady ? (
+                        <>
+                          <Text style={styles.lastDone}>{status.lastText}</Text>
 
-                      {chore.completed && (
-                        <Text style={styles.performerName} numberOfLines={1}>
-                          {chore.completedByName || "Medlem"}
+                          {status.overdue && (
+                            <Text style={styles.overdue}>⚠ Försenad</Text>
+                          )}
+
+                          <View style={styles.performers}>
+                            {status.performers.map((person) => (
+                              <View
+                                key={person.userId}
+                                style={styles.performer}
+                              >
+                                <AvatarBadge avatarId={person.avatarId} />
+
+                                <Text
+                                  style={styles.performerName}
+                                  numberOfLines={1}
+                                >
+                                  {person.userName}
+                                </Text>
+                              </View>
+                            ))}
+                          </View>
+                        </>
+                      ) : (
+                        <Text style={styles.lastDone}>
+                          {historyError
+                            ? "Historiken kunde inte hämtas."
+                            : "Laddar historik..."}
                         </Text>
                       )}
-                    </View>
+                    </>
                   )}
+                </View>
 
-                  {editMode && <Text style={styles.editIcon}>✎</Text>}
+                <Text style={styles.editIcon}>{editMode ? "✎" : "›"}</Text>
+              </TouchableOpacity>
+
+              {editMode && (
+                <TouchableOpacity onPress={() => deleteChore(chore.id)}>
+                  <Text style={styles.deleteText}>Ta bort</Text>
                 </TouchableOpacity>
-
-                {editMode && (
-                  <TouchableOpacity onPress={() => deleteChore(chore.id)}>
-                    <Text style={styles.deleteText}>Ta bort</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            ))}
-          </>
-        ) : (
-          <View style={styles.statisticsContainer}>
-            <Text style={styles.statisticsTitle}>Statistik</Text>
-
-            <Text style={styles.emptyText}>
-              Historisk statistik kommer senare.
-            </Text>
-          </View>
-        )}
+              )}
+            </View>
+          );
+        })}
       </ScrollView>
 
-      {period === 0 && (
-        <View style={styles.bottomButtons}>
-          <TouchableOpacity
-            style={styles.actionButton}
-            onPress={openCreateModal}
-          >
-            <Text style={styles.actionIcon}>⊕</Text>
-            <Text style={styles.actionText}>Lägg till</Text>
-          </TouchableOpacity>
+      {/* Lägg till och ändra */}
 
-          <TouchableOpacity
-            style={styles.actionButton}
-            onPress={() => setEditMode(!editMode)}
-          >
-            <Text style={styles.actionIcon}>{editMode ? "✓" : "✎"}</Text>
+      <View style={styles.bottomButtons}>
+        <TouchableOpacity style={styles.actionButton} onPress={openCreateModal}>
+          <Text style={styles.actionIcon}>⊕</Text>
 
-            <Text style={styles.actionText}>{editMode ? "Klar" : "Ändra"}</Text>
-          </TouchableOpacity>
-        </View>
-      )}
+          <Text style={styles.actionText}>Lägg till</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.actionButton}
+          onPress={() => setEditMode(!editMode)}
+        >
+          <Text style={styles.actionIcon}>{editMode ? "✓" : "✎"}</Text>
+
+          <Text style={styles.actionText}>{editMode ? "Klar" : "Ändra"}</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Information om vald syssla */}
+
+      <Modal
+        visible={!!detail}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setDetailId(null)}
+      >
+        <SafeAreaView style={styles.modalScreen}>
+          <ScrollView contentContainerStyle={styles.modalContent}>
+            {detail && (
+              <>
+                <Text style={styles.modalTitle}>{detail.title}</Text>
+
+                <View style={styles.settingCard}>
+                  <Text style={styles.settingTitle}>Beskrivning</Text>
+
+                  <Text style={styles.detailDescription}>
+                    {detail.description || "Ingen beskrivning."}
+                  </Text>
+                </View>
+
+                <View style={styles.settingCard}>
+                  <Text style={styles.settingTitle}>Värde</Text>
+
+                  <View style={styles.numberCircle}>
+                    <Text style={styles.numberText}>{detail.value}</Text>
+                  </View>
+                </View>
+
+                {historyReady && (
+                  <>
+                    <Text style={styles.lastDone}>
+                      {getChoreStatus(detail, history, now).lastText}
+                    </Text>
+
+                    {getChoreStatus(detail, history, now).overdue && (
+                      <Text style={styles.overdue}>⚠ Försenad</Text>
+                    )}
+                  </>
+                )}
+
+                <View style={styles.modalButtons}>
+                  <TouchableOpacity
+                    style={styles.actionButton}
+                    disabled={busy}
+                    onPress={() => setDetailId(null)}
+                  >
+                    <Text style={styles.actionText}>Stäng</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.actionButton,
+                      styles.doneButton,
+                      busy && styles.disabled,
+                    ]}
+                    disabled={busy}
+                    onPress={() => markDone(detail)}
+                  >
+                    <Text style={styles.doneText}>
+                      {busy ? "Sparar..." : "✓ Markera som gjord"}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+
+      {/* Skapa eller redigera en syssla */}
 
       <Modal
         visible={modalVisible}
@@ -375,6 +528,7 @@ export default function ChoresScreen() {
               placeholderTextColor="#AAAAAA"
               value={title}
               onChangeText={setTitle}
+              maxLength={100}
             />
 
             <TextInput
@@ -383,6 +537,7 @@ export default function ChoresScreen() {
               placeholderTextColor="#AAAAAA"
               value={description}
               onChangeText={setDescription}
+              maxLength={1000}
               multiline
               textAlignVertical="top"
             />
@@ -445,6 +600,18 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#F2F2F2",
   },
+  header: {
+    backgroundColor: "#FFFFFF",
+    paddingTop: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: "#DDDDDD",
+  },
+  headerTitle: {
+    fontSize: 24,
+    fontWeight: "600",
+    textAlign: "center",
+    color: "#222222",
+  },
   householdName: {
     textAlign: "center",
     color: "#666666",
@@ -462,35 +629,6 @@ const styles = StyleSheet.create({
   },
   householdSelected: {
     backgroundColor: "#F5C4D5",
-  },
-  header: {
-    backgroundColor: "#FFFFFF",
-    paddingTop: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: "#DDDDDD",
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: "600",
-    textAlign: "center",
-    color: "#222222",
-  },
-  periodSelector: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-  },
-  arrow: {
-    fontSize: 32,
-    color: "#222222",
-    paddingHorizontal: 8,
-  },
-  periodText: {
-    fontSize: 16,
-    fontWeight: "500",
-    color: "#222222",
   },
   content: {
     flex: 1,
@@ -521,28 +659,45 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  choreTitle: {
+  choreInfo: {
     flex: 1,
-    fontSize: 16,
-    fontWeight: "500",
+  },
+  choreTitle: {
+    fontSize: 17,
+    fontWeight: "600",
     color: "#222222",
+  },
+  lastDone: {
+    fontSize: 13,
+    color: "#666666",
+    marginTop: 5,
+  },
+  overdue: {
+    fontSize: 13,
+    fontWeight: "bold",
+    color: "#C95B70",
+    marginTop: 5,
+  },
+  performers: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+    marginTop: 8,
   },
   performer: {
     alignItems: "center",
     maxWidth: 100,
   },
   performerName: {
-    fontSize: 11,
+    fontSize: 12,
     color: "#666666",
+    marginTop: 4,
     maxWidth: 100,
   },
-  avatar: {
-    fontSize: 20,
-    color: "#888888",
-  },
   editIcon: {
-    fontSize: 23,
-    color: "#222222",
+    fontSize: 28,
+    color: "#888888",
+    marginLeft: 10,
   },
   deleteText: {
     color: "#C95B70",
@@ -587,15 +742,6 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: "#222222",
   },
-  statisticsContainer: {
-    alignItems: "center",
-    padding: 25,
-  },
-  statisticsTitle: {
-    fontSize: 22,
-    fontWeight: "600",
-    color: "#222222",
-  },
   modalScreen: {
     flex: 1,
     backgroundColor: "#F2F2F2",
@@ -626,6 +772,12 @@ const styles = StyleSheet.create({
     height: 130,
     marginBottom: 15,
   },
+  detailDescription: {
+    width: "100%",
+    color: "#222222",
+    fontSize: 16,
+    lineHeight: 24,
+  },
   settingCard: {
     backgroundColor: "#FFFFFF",
     padding: 15,
@@ -644,10 +796,6 @@ const styles = StyleSheet.create({
   },
   settingDescription: {
     flexShrink: 1,
-  },
-  settingText: {
-    color: "#222222",
-    fontSize: 14,
   },
   numberSelector: {
     flexDirection: "row",
@@ -679,7 +827,17 @@ const styles = StyleSheet.create({
   modalButtons: {
     flexDirection: "row",
     justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 12,
     marginTop: 25,
+  },
+  doneButton: {
+    backgroundColor: "#327653",
+  },
+  doneText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "600",
   },
   disabled: {
     opacity: 0.5,
