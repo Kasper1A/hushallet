@@ -1,7 +1,6 @@
-import { router } from "expo-router";
-import { onAuthStateChanged, signOut, type User } from "firebase/auth";
-import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
-import { useEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { signOut, updateProfile } from "firebase/auth";
+import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   ScrollView,
@@ -12,130 +11,81 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { auth, db } from "../../lib/firebase";
+
+import AvatarPicker from "@/components/AvatarPicker";
+import { useHouseholds } from "@/hooks/useHouseholds";
+import { auth } from "@/lib/firebase";
+
 import {
   createHousehold,
+  leaveHousehold,
   renameHousehold,
   requestToJoinHousehold,
-  type Household,
-} from "../../lib/householdService";
-
-interface JoinRequest {
-  id: string;
-  householdId: string;
-  status: "pending" | "accepted" | "rejected";
-}
+} from "@/lib/householdService";
 
 export default function HouseholdScreen() {
-  const [user, setUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
+  const { user, authReady, requests, households, error } = useHouseholds();
+
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
-  const [owned, setOwned] = useState<Household[]>([]);
-  const [joined, setJoined] = useState<Household[]>([]);
-  const [requests, setRequests] = useState<JoinRequest[]>([]);
   const [editingId, setEditingId] = useState("");
   const [newName, setNewName] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    return onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      setAuthReady(true);
-    });
-  }, []);
+  const [profileName, setProfileName] = useState("");
+  const [savedName, setSavedName] = useState("");
+  const [savingName, setSavingName] = useState(false);
 
   useEffect(() => {
-    setOwned([]);
-    setJoined([]);
-    setRequests([]);
+    const currentName = user?.displayName || "";
 
-    if (!user) return;
-
-    let memberListeners: (() => void)[] = [];
-
-    const ownedQuery = query(
-      collection(db, "households"),
-      where("ownerId", "==", user.uid),
-    );
-
-    const unsubscribeOwned = onSnapshot(
-      ownedQuery,
-      (snapshot) => {
-        setOwned(
-          snapshot.docs.map((item) => ({
-            ...item.data(),
-            id: item.id,
-          })) as Household[],
-        );
-      },
-      (error) => Alert.alert("Databasfel", error.message),
-    );
-
-    const requestsQuery = query(
-      collection(db, "joinRequests"),
-      where("userId", "==", user.uid),
-    );
-
-    const unsubscribeRequests = onSnapshot(
-      requestsQuery,
-      (snapshot) => {
-        const data = snapshot.docs.map((item) => ({
-          ...item.data(),
-          id: item.id,
-        })) as JoinRequest[];
-
-        setRequests(data);
-
-        memberListeners.forEach((stop) => stop());
-        memberListeners = [];
-        setJoined([]);
-
-        const acceptedIds = [
-          ...new Set(
-            data
-              .filter((item) => item.status === "accepted")
-              .map((item) => item.householdId),
-          ),
-        ];
-
-        acceptedIds.forEach((id) => {
-          const stop = onSnapshot(
-            doc(db, "households", id),
-            (household) => {
-              if (!household.exists()) return;
-
-              const value = {
-                ...household.data(),
-                id: household.id,
-              } as Household;
-
-              setJoined((previous) => [
-                ...previous.filter((item) => item.id !== id),
-                value,
-              ]);
-            },
-            (error) => Alert.alert("Databasfel", error.message),
-          );
-
-          memberListeners.push(stop);
-        });
-      },
-      (error) => Alert.alert("Databasfel", error.message),
-    );
-
-    return () => {
-      unsubscribeOwned();
-      unsubscribeRequests();
-      memberListeners.forEach((stop) => stop());
-    };
+    setProfileName(currentName);
+    setSavedName(currentName);
+    setName("");
+    setCode("");
+    setEditingId("");
   }, [user]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const currentName = auth.currentUser?.displayName || "";
+
+      setProfileName(currentName);
+      setSavedName(currentName);
+    }, []),
+  );
+
+  async function saveProfileName() {
+    if (!auth.currentUser || !profileName.trim() || savingName) {
+      return;
+    }
+
+    try {
+      setSavingName(true);
+
+      const nextName = profileName.trim();
+
+      await updateProfile(auth.currentUser, {
+        displayName: nextName,
+      });
+
+      setSavedName(nextName);
+      setProfileName(nextName);
+
+      Alert.alert("Klart", "Ditt namn har sparats.");
+    } catch (e) {
+      Alert.alert("Fel", String(e));
+    } finally {
+      setSavingName(false);
+    }
+  }
 
   async function handleCreate() {
     try {
       setBusy(true);
       await createHousehold(name);
       setName("");
+
       Alert.alert("Klart", "Hushållet har skapats.");
     } catch (error) {
       Alert.alert("Fel", String(error));
@@ -210,19 +160,67 @@ export default function HouseholdScreen() {
     );
   }
 
-  const households = [
-    ...owned,
-    ...joined.filter((item) => !owned.some((owner) => owner.id === item.id)),
-  ];
+  function handleLeaveHousehold(householdId: string) {
+    Alert.alert(
+      "Lämna hushåll",
+      "Är du säker på att du vill lämna hushållet?",
+      [
+        {
+          text: "Avbryt",
+          style: "cancel",
+        },
+        {
+          text: "Lämna",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await leaveHousehold(householdId);
+
+              Alert.alert("Klart", "Du har lämnat hushållet.");
+            } catch (error) {
+              Alert.alert("Fel", String(error));
+            }
+          },
+        },
+      ],
+    );
+  }
 
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={{ paddingBottom: 100 }}
     >
-      <Text style={styles.title}>Hej, {user.displayName || "användare"}!</Text>
+      <Text style={styles.title}>Hej, {savedName || "användare"}!</Text>
 
-      <Text style={styles.heading}>Mina hushåll</Text>
+      {!!error && <Text style={{ color: "#C95B70" }}>{error}</Text>}
+
+      <View style={styles.card}>
+        <Text style={styles.heading}>Min profil</Text>
+
+        <Text style={{ color: "#222222", marginBottom: 8 }}>Ditt namn</Text>
+
+        <TextInput
+          style={styles.input}
+          value={profileName}
+          placeholder="Ditt namn"
+          placeholderTextColor="#888888"
+          maxLength={60}
+          onChangeText={setProfileName}
+        />
+
+        <TouchableOpacity
+          style={styles.button}
+          onPress={saveProfileName}
+          disabled={!profileName.trim() || savingName}
+        >
+          <Text style={styles.buttonText}>
+            {savingName ? "Sparar..." : "Spara namn"}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      <Text style={[styles.heading, { marginTop: 16 }]}>Mina hushåll</Text>
 
       {households.length === 0 && <Text>Du tillhör inget hushåll ännu.</Text>}
 
@@ -234,6 +232,12 @@ export default function HouseholdScreen() {
             <Text style={styles.heading}>{household.name}</Text>
 
             <Text>{isOwner ? "Ägare" : "Medlem"}</Text>
+
+            <AvatarPicker
+              key={user.uid + household.id}
+              householdId={household.id}
+              userId={user.uid}
+            />
 
             {isOwner && (
               <>
@@ -291,6 +295,15 @@ export default function HouseholdScreen() {
                   <Text style={styles.buttonText}>Medlemsförfrågningar</Text>
                 </TouchableOpacity>
               </>
+            )}
+
+            {!isOwner && (
+              <TouchableOpacity
+                style={styles.leaveButton}
+                onPress={() => handleLeaveHousehold(household.id)}
+              >
+                <Text style={styles.leaveButtonText}>Lämna hushåll</Text>
+              </TouchableOpacity>
             )}
           </View>
         );
@@ -419,5 +432,19 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: "center",
     marginTop: 20,
+  },
+  leaveButton: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#C95B70",
+    padding: 14,
+    borderRadius: 10,
+    alignItems: "center",
+    marginTop: 15,
+  },
+  leaveButtonText: {
+    color: "#C95B70",
+    fontSize: 15,
+    fontWeight: "600",
   },
 });

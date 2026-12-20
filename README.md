@@ -1,56 +1,69 @@
-# Welcome to your Expo app 👋
+Kravlista (4)
+En logga, splashscreen och appikon ska designas och användas. *✅
+Applikationen ska byggas med RN, Expo & TS. *✅
+Designen av appen ska utgå ifrån befintliga skisser, undantag kan ges men ska diskuteras
+med produktägare, godkännas och dokumenteras. \*✅
+Information ska kommuniceras till och från en server.✅
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Hushåll (7)
+Ett hushåll ska ha ett namn och en genererad (enkel) kod så andra kan gå med i hushållet,
+namnet ska gå att ändra. \*✅
+Alla användare i ett hushåll ska kunna se vilka som tillhör ett hushåll.
+En ägare av ett hushåll ska kunna se förfrågningar om att gå med i hushållet.✅
+En ägare ska kunna acceptera eller neka förfrågningar.✅
+En ägare ska kunna göra andra till ägare.
+En ägare ska kunna pausa en användare och under pausade perioder ska användare inte
+tas med i statistiken.
+Om en använder har pausats under en del av en period i statistiken ska graferna
+normaliseras.
 
-## Get started
+Konto (5)
+En användare ska kunna registrera och logga in sig. ✅
+En användare ska kunna skapa ett nytt hushåll. ✅
+En användare ska kunna gå med i ett hushåll genom att ange hushållets kod. \*✅
+När en användare har valt att gå med i ett hushåll behöver en ägare av hushållet först
+godkänna användaren.✅
+En användare ska kunna lämna ett hushåll.
 
-1. Install dependencies
+Profil (6)
+En användare ska kunna ange sitt namn. *✅
+En användare ska kunna välja en avatar (emoji-djur + färg) från en fördefinierad lista. *✅
+Valda avatarer ska inte kunna väljas av andra användare i hushållet. *✅
+Avataren ska användas i appen för att visa vad användaren har gjort. *✅
+En användare ska kunna ställa in appens utseende (mörkt, ljust, auto).
+Om en användare tillhör två eller fler hushåll ska denne kunna välja att byta mellan de
+olika hushållen.
 
-   ```bash
-   npm install
-   ```
+Sysslor (6)
+En ägare ska kunna lägga till sysslor att göra i hemmet. *✅
+En syssla ska ha ett namn, en beskrivning (text), hur ofta den ska göras (dagar), och en
+vikt som beskriver hur energikrävande den är. *✅
+En användare ska kunna lägga till en ljudinspelning och en bild för att beskriva sysslan
+ytterligare.
+En ägare ska kunna redigera en syssla. \*✅
+En ägare ska kunna ta bort en syssla.✅
+När en syssla tas bort ska användaren få en varning om att all statistik gällande sysslan
+också kommer att tas bort och få valet att arkivera sysslan istället.
 
-2. Start the app
+Dagsvyn (3)
+Alla sysslor ska listas i en dagsvy och ge en översikt kring vad som behöver göras.✅
+Utöver sysslans namn ska även vem/vilka som har gjort sysslan visas, hur många dagar
+sedan sysslan gjordes senast samt om den är försenad. \_
+När en användare väljer en syssla ska beskrivningen av sysslan visas och det ska även
+med ett enkelt tryck gå att markera sysslan som gjord. \*
 
-   ```bash
-   npx expo start
-   ```
+Statistik (6)
+En användare ska kunna se fördelningen av gjorda sysslor mellan användarna i sitt
+hushåll. _
+Varje statistikvy ska visa den totala fördelningen (inräknat vikterna för sysslorna) samt
+fördelning av varje enskild syssla. _
+Det ska finnas en statistikvy över ”nuvarande vecka”. \*
+Det ska finnas en statistikvy över ”förra vecka”.
+Det ska finnas en statistikvy över ”förra månaden”.
+Om det inte finns statistik för en av vyerna ska den vyn inte visas.
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Schemaläggning (3)
+En ägare ska kunna tilldela och ta bort sysslor från användare i hushållet.
+Användare ska kunna se de tilldelade sysslorna i sitt gränssnitt.
+En ägare ska kunna skapa grupper av sysslor som automatiskt tilldelas användarna i
+hushållet och roteras baserat på ett intervall i dagar.
