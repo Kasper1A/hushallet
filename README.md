@@ -1,3 +1,23 @@
+https://github.com/Kasper1A/hushallet
+
+---
+
+Hushållet – En app för gemensamma hushållssysslor
+
+Hushållet är en mobilapplikation som hjälper familjer och andra personer som delar hushåll att organisera och fördela hushållssysslor. Användare kan registrera sig, skapa eller gå med i ett hushåll, välja en personlig avatar samt skapa, redigera och markera sysslor som utförda.
+
+Appen innehåller även statistik i form av cirkeldiagram som visar hur sysslorna fördelas mellan hushållets medlemmar, med hänsyn till sysslornas olika värden.
+
+Tekniker
+Projektet är utvecklat med:
+
+- React Native – utveckling av mobilapplikationen.
+- TypeScript – programmeringsspråk.
+- Expo – utvecklingsmiljö och körning av appen.
+- Expo Router – navigering mellan olika vyer.
+- Firebase Authentication – registrering och inloggning.
+- Cloud Firestore – databas och synkronisering i realtid.
+
 Kravlista (4)
 En logga, splashscreen och appikon ska designas och användas. *✅
 Applikationen ska byggas med RN, Expo & TS. *✅
